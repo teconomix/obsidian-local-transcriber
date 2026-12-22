@@ -16,7 +16,7 @@ import { status, t } from "./i18n";
 import type { Settings } from "./settings";
 import {
 	decide, Decision, fingerprint, knownNames, mergeParticipants, noteName, placeSummary, recordingDate, RENDER_VERSION, renderBlock,
-	meetingNote, renderSummary, TranscriptDoc, withCategory,
+	meetingNote, renderSummary, samePath, uniquePaths, TranscriptDoc, withCategory,
 } from "./transcript";
 
 const ID = "transcriber-id";
@@ -77,10 +77,11 @@ export class Syncer {
 
 	private async doSyncAll(): Promise<{ changed: number; edited: string[] }> {
 		const s = this.settings();
-		const found = new Set(await findTranscripts(expand(s.sourceFolder)));
+		const all = await findTranscripts(expand(s.sourceFolder));
 		const base = this.vaultBase();                                  // per Befehl transkribiertes Audio in der Vault
-		if (base) for (const j of await findTranscripts(base)) found.add(j);
-		for (const v of Object.values(s.synced)) found.add(v.json);
+		if (base) all.push(...await findTranscripts(base));
+		for (const v of Object.values(s.synced)) all.push(v.json);
+		const found = uniquePaths(all);                                 // Schreibweise auf der Platte zuerst, sie gewinnt
 		let changed = 0;
 		const edited: string[] = [];
 		const rerender = s.renderVersion !== RENDER_VERSION;          // neues Aussehen nach Plugin-Update: alle neu schreiben
@@ -112,7 +113,7 @@ export class Syncer {
 		const prev = s.synced[doc.job_id];
 		let file = this.noteFor(doc.job_id, prev?.note);
 		const sum = s.summaries ? await this.readSummary(json) : null;    // Zusammenfassung des Kerns, falls vorhanden
-		const transcriptChanged = !prev || prev.mtime !== stat.mtimeMs || prev.json !== json || (sum?.mtime ?? 0) !== (prev.sumMtime ?? 0);
+		const transcriptChanged = !prev || prev.mtime !== stat.mtimeMs || !samePath(prev.json, json) || (sum?.mtime ?? 0) !== (prev.sumMtime ?? 0);
 		if (file && !transcriptChanged && !opt.rerender && !opt.discard) return ["unchanged", file.basename];
 		if (!file && prev && !opt.recreate) return ["skipped", ""];       // Notiz gelöscht: nicht wieder anlegen
 

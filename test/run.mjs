@@ -100,3 +100,10 @@ assert.equal(T.decide(ticked, block("neuer"), T.fingerprint(neu), false).kind, "
 assert.equal(T.placeSummary(withT, sum, sh, false).kind, "no-markers");          // vom Nutzer gelöscht: nicht wieder
 assert.equal(T.placeSummary("Nur Text\n", sum, undefined, false).kind, "no-markers");      // ohne Transkript-Abschnitt nie
 console.log("ok");
+
+// 8. Pfade mit Umlauten: NFC und NFD sind dieselbe Datei (sonst schreibt jeder Abgleich die Notiz zweimal neu)
+const nfc = "/x/Test des Geräts.transcript.json".normalize("NFC"), nfd = nfc.normalize("NFD");
+assert.notEqual(nfc, nfd);
+assert.ok(T.samePath(nfc, nfd) && !T.samePath(nfc, "/x/Test des Gerats.transcript.json"));
+assert.deepEqual(T.uniquePaths([nfd, "/x/a.transcript.json", nfc]), [nfd, "/x/a.transcript.json"]);
+console.log("ok – Pfade mit Umlauten");

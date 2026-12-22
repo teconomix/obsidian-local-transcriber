@@ -225,3 +225,16 @@ export function noteName(doc: TranscriptDoc): string {
 	const base = (doc.source.split("/").pop() ?? "Transcript").replace(/\.[^.]+$/, "");
 	return base.replace(/[\\/:*?"<>|#^[\]]+/g, " ").replace(/\s+/g, " ").trim() || "Transcript";
 }
+
+/** Gleicher Pfad, auch wenn Umlaute einmal zusammengesetzt (NFC) und einmal zerlegt (NFD) geschrieben sind –
+ *  für macOS dieselbe Datei. Obsidian liefert Eigenschaften als NFC, die Platte kann NFD liefern. */
+export function samePath(a: string, b: string): boolean {
+	return a.normalize("NFC") === b.normalize("NFC");
+}
+
+/** Jede Datei einmal; bei mehreren Schreibweisen bleibt die zuerst genannte. */
+export function uniquePaths(paths: string[]): string[] {
+	const byKey = new Map<string, string>();
+	for (const p of paths) if (!byKey.has(p.normalize("NFC"))) byKey.set(p.normalize("NFC"), p);
+	return [...byKey.values()];
+}
